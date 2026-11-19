@@ -26,7 +26,7 @@ The **SGPA & CGPA Academic Calculator** is a fast, client-side web application d
 
 ## 3. Product Scope & Curriculum Configuration
 
-The application covers the academic structure across three semesters with a total of **68 credits**:
+The application covers the academic structure across three semesters with a total of **70 credits**:
 
 ### 3.1 Semester 1 (26 Total Credits)
 - Standard Letter Grade Dropdowns (O, A+, A, B+, B, C, D, E/F):
@@ -46,11 +46,11 @@ The application covers the academic structure across three semesters with a tota
   - *Full Stack Development* (4 Credits)
   - *Learning How to Learn* (4 Credits)
 
-### 3.3 Semester 3 (22 Total Credits)
+### 3.3 Semester 3 (24 Total Credits)
 - Granular Continuous Assessment (CA1–CA5) & Attendance for standard subjects:
   - *Object Oriented Programming* (3 Credits)
   - *Object Oriented Programming Laboratory* (1 Credit)
-  - *Database Management Systems* (3 Credits)
+  - *Database Management Systems* (5 Credits)
   - *Economics, Politics and Rural Society Development* (3 Credits)
   - *Mathematical Thinking 101* (4 Credits)
 - Industry Partner Project & Viva for specialized subject:

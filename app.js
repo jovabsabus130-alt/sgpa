@@ -499,9 +499,9 @@ function renderSem3() {
 function recalculateAll() {
   const sem1TotalCredits = SEMESTER_DATA.sem1.totalCredits; // 26
   const sem2TotalCredits = SEMESTER_DATA.sem2.totalCredits; // 20
-  const sem3TotalCredits = SEMESTER_DATA.sem3.totalCredits; // 22
+  const sem3TotalCredits = SEMESTER_DATA.sem3.totalCredits; // 24
   const sem1And2TotalCredits = sem1TotalCredits + sem2TotalCredits; // 46
-  const all3TotalCredits = sem1TotalCredits + sem2TotalCredits + sem3TotalCredits; // 68
+  const all3TotalCredits = sem1TotalCredits + sem2TotalCredits + sem3TotalCredits; // 70
 
   // Sem 1 (Evaluates across full 26 credits)
   let sem1Weighted = 0;
@@ -527,7 +527,7 @@ function recalculateAll() {
   });
   const sem2Sgpa = hasAnySem2 ? (sem2Weighted / sem2TotalCredits) : null;
 
-  // Sem 3 (Evaluates live across full 22 credits; unentered subjects/CAs default to 0)
+  // Sem 3 (Evaluates live across full 24 credits; unentered subjects/CAs default to 0)
   let sem3Weighted = 0;
   let hasAnySem3 = false;
   SEMESTER_DATA.sem3.subjects.forEach(sub => {
@@ -566,7 +566,7 @@ function recalculateAll() {
   const sem1And2Weighted = sem1Weighted + sem2Weighted;
   const sem1And2Cgpa = hasAnySem1Or2 ? (sem1And2Weighted / sem1And2TotalCredits) : null;
 
-  // Overall CGPA across ALL 3 semesters (Sub display in header, across full 68 credits)
+  // Overall CGPA across ALL 3 semesters (Sub display in header, across full 70 credits)
   const hasAnyAll3 = hasAnySem1 || hasAnySem2 || hasAnySem3;
   const all3Weighted = sem1Weighted + sem2Weighted + sem3Weighted;
   const all3Cgpa = hasAnyAll3 ? (all3Weighted / all3TotalCredits) : null;
