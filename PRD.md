@@ -97,7 +97,7 @@ Each continuous assessment has strict boundary limits:
 - Attendance $\% \in [0, 100]$
 
 Any assessment not yet given or left blank defaults to 0. No optimistic or future projected score is assumed; SGPA and subject scores are strictly computed for the actual marks entered:
-$$\text{Score} = \text{Round}\left( \left(\frac{90}{5 \times 40}\right) \times (CA_1 + CA_2 + CA_3) + \left(\frac{90}{5 \times 60}\right) \times (CA_4 + CA_5) + \text{Attendance Marks} \right)$$
+$$\text{Score} = \text{Round}\left( \left(\frac{CA_1 + CA_2 + CA_3}{40}\right) \times 19 + \left(\frac{CA_4 + CA_5}{60}\right) \times 19 + \text{Attendance Marks} \right)$$
 $$\text{Score} = \min(100, \max(0, \text{Score}))$$
 
 #### Rule 3: Semester 3 Specialized Subject (*Integrated Work with a Partner Company-I*)

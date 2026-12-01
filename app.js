@@ -97,7 +97,7 @@ function scoreToGrade(score) {
 /**
  * Standard Sem 3 Subject Evaluation
  * Evaluates strictly for the marks given (unentered CAs default to 0; no future output projections)
- * Full formula: Round( (90/5/40)*(CA1+CA2+CA3) + (90/5/60)*(CA4+CA5) + Attendance, 0 )
+ * Full formula: Round( (CA1+CA2+CA3)/40*19 + (CA4+CA5)/60*19 + Attendance, 0 )
  * Limits: CA1, CA2, CA3 are [0, 40]; CA4, CA5 are [0, 60]; Attendance is [0, 100]
  */
 function calculateStandardSem3Score(ca1, ca2, ca3, ca4, ca5, attPercent) {
@@ -122,8 +122,8 @@ function calculateStandardSem3Score(ca1, ca2, ca3, ca4, ca5, attPercent) {
   const attVal = hasAtt ? Math.min(100, Math.max(0, parseFloat(attPercent))) : 0;
 
   const attMarks = getAttendanceMarks(attVal);
-  const part1 = (90 / 5 / 40) * (c1 + c2 + c3);
-  const part2 = (90 / 5 / 60) * (c4 + c5);
+  const part1 = (c1 / 40) * 19 + (c2 / 40) * 19 + (c3 / 40) * 19;
+  const part2 = (c4 / 60) * 19 + (c5 / 60) * 19;
   const totalScore = Math.min(100, Math.max(0, Math.round(part1 + part2 + attMarks)));
 
   return {

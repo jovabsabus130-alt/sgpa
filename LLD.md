@@ -166,8 +166,8 @@ flowchart TD
   - Missing parameters default to 0.
   - Limits enforced: $CA_1, CA_2, CA_3 \in [0, 40]$, $CA_4, CA_5 \in [0, 60]$, Attendance $\in [0, 100]$.
   - Strict calculation for given marks (no optimistic/future projected output):
-    $$\text{part1} = \left(\frac{90}{5 \times 40}\right) \times (c_1 + c_2 + c_3) = 0.45 \times (c_1 + c_2 + c_3)$$
-    $$\text{part2} = \left(\frac{90}{5 \times 60}\right) \times (c_4 + c_5) = 0.30 \times (c_4 + c_5)$$
+    $$\text{part1} = \left(\frac{c_1 + c_2 + c_3}{40}\right) \times 19 = 0.475 \times (c_1 + c_2 + c_3)$$
+    $$\text{part2} = \left(\frac{c_4 + c_5}{60}\right) \times 19$$
     $$\text{totalScore} = \min(100, \max(0, \text{Round}(\text{part1} + \text{part2} + \text{attMarks})))$$
 
 ---
