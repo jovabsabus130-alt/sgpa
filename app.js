@@ -1429,10 +1429,6 @@ function openCurriculumModal(preferredSemKey) {
     state.editingCurriculumSem = state.activeTab;
   }
   renderCurriculumEditor();
-  const statusEl = document.getElementById('curriculumCodeStatus');
-  if (statusEl) statusEl.hidden = true;
-  const impInp = document.getElementById('curriculumImportInput');
-  if (impInp) impInp.value = '';
   modal.removeAttribute('hidden');
   modal.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
@@ -1506,13 +1502,11 @@ function renderCurriculumEditor() {
     }).join('');
   }
 
-  const shareCodeInput = document.getElementById('curriculumShareCode');
-  if (shareCodeInput) {
-    try {
-      shareCodeInput.value = encodeCurriculumCode(SEMESTER_DATA);
-    } catch (_) {
-      shareCodeInput.value = '';
-    }
+  const summaryEl = document.getElementById('curriculumActiveSummary');
+  if (summaryEl) {
+    const semParts = keys.map(k => `Sem ${k.replace('sem', '')} (${getSemesterTotalCredits(k)} Cr)`);
+    const grandTotal = keys.reduce((s, k) => s + getSemesterTotalCredits(k), 0);
+    summaryEl.innerHTML = `<strong>Active Curriculum (${grandTotal} Total Credits):</strong> ${semParts.join(' &middot; ')}`;
   }
 }
 
@@ -1589,9 +1583,38 @@ function encodeCurriculumCode(data = SEMESTER_DATA) {
   return `SGPA-v1:${b64}`;
 }
 
+function buildCurriculumShareLink(data = SEMESTER_DATA, baseHref) {
+  const code = encodeCurriculumCode(data);
+  const href = baseHref || (typeof window !== 'undefined' ? window.location.href : 'http://localhost/');
+  const url = new URL(href);
+  url.searchParams.delete('curriculum');
+  url.searchParams.set('c', code);
+  return url.toString();
+}
+
+function extractCurriculumCodeFromInput(rawInput) {
+  let trimmed = (rawInput || '').trim();
+  if (!trimmed) return '';
+  if (/^(https?|file):\/\//i.test(trimmed)) {
+    try {
+      const u = new URL(trimmed);
+      const fromParam = u.searchParams.get('c') || u.searchParams.get('curriculum');
+      if (fromParam) return fromParam.trim();
+    } catch (_) {}
+  } else if (trimmed.startsWith('?') || /^[a-z]+=/i.test(trimmed) || trimmed.includes('?c=') || trimmed.includes('&c=')) {
+    try {
+      const q = trimmed.includes('?') ? trimmed.slice(trimmed.indexOf('?')) : `?${trimmed}`;
+      const sp = new URLSearchParams(q);
+      const fromParam = sp.get('c') || sp.get('curriculum');
+      if (fromParam) return fromParam.trim();
+    } catch (_) {}
+  }
+  return trimmed;
+}
+
 function decodeCurriculumCode(rawCode) {
-  const trimmed = (rawCode || '').trim();
-  if (!trimmed) throw new Error('Please paste a curriculum code first.');
+  const trimmed = extractCurriculumCodeFromInput(rawCode);
+  if (!trimmed) throw new Error('Please paste a curriculum code or share link first.');
 
   let parsed;
   if (trimmed.startsWith('SGPA-v1:')) {
@@ -2206,32 +2229,15 @@ function setupEventListeners() {
       return;
     }
 
-    if (e.target.closest('#btnCopyCurriculumCode')) {
-      const shareInp = document.getElementById('curriculumShareCode');
-      const btn = document.getElementById('btnCopyCurriculumCode');
-      if (shareInp && shareInp.value) {
-        copyTextToClipboard(shareInp.value, btn);
-      }
-      return;
-    }
-
-    if (e.target.closest('#btnApplyCurriculumCode')) {
-      const impInp = document.getElementById('curriculumImportInput');
-      const statusEl = document.getElementById('curriculumCodeStatus');
+    if (e.target.closest('#btnShareCurriculumLink')) {
+      e.preventDefault();
+      const btn = document.getElementById('btnShareCurriculumLink');
       try {
-        const count = applyCurriculumCode(impInp ? impInp.value : '');
-        if (statusEl) {
-          statusEl.hidden = false;
-          statusEl.className = 'curriculum-code-status is-ok';
-          statusEl.textContent = `Applied custom curriculum (${count} semester${count === 1 ? '' : 's'})!`;
-        }
-        if (impInp) impInp.value = '';
+        const shareUrl = buildCurriculumShareLink(SEMESTER_DATA);
+        copyTextToClipboard(shareUrl, btn);
+        showSharedLinkBanner('Shareable curriculum link copied!');
       } catch (err) {
-        if (statusEl) {
-          statusEl.hidden = false;
-          statusEl.className = 'curriculum-code-status is-err';
-          statusEl.textContent = err.message || 'Invalid curriculum code.';
-        }
+        console.error('Failed to build share link:', err);
       }
       return;
     }
@@ -2367,12 +2373,49 @@ function copyTextToClipboard(text, triggerBtn) {
   }
 }
 
+function showSharedLinkBanner(message) {
+  if (typeof document === 'undefined' || !document.createElement || !document.body || !document.body.appendChild) return;
+  const existing = document.getElementById('sharedCurriculumToast');
+  if (existing) existing.remove();
+  const toast = document.createElement('div');
+  toast.id = 'sharedCurriculumToast';
+  toast.className = 'shared-toast-banner';
+  toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('is-fading');
+    setTimeout(() => toast.remove(), 350);
+  }, 4200);
+}
+
+function applySharedCurriculumFromUrl() {
+  if (typeof window === 'undefined' || !window.location || !window.location.search) return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const sharedParam = params.get('c') || params.get('curriculum');
+    if (!sharedParam) return false;
+    const count = applyCurriculumCode(sharedParam);
+    if (window.history && window.history.replaceState) {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('c');
+      cleanUrl.searchParams.delete('curriculum');
+      window.history.replaceState({}, document.title, cleanUrl.toString());
+    }
+    showSharedLinkBanner(`Shared curriculum loaded (${count} semester${count === 1 ? '' : 's'})!`);
+    return true;
+  } catch (err) {
+    console.error('Failed to load shared curriculum from URL:', err);
+    return false;
+  }
+}
+
 function init() {
   loadFromLocalStorage();
   renderTabs();
   renderAllPanels();
   setupEventListeners();
 
+  applySharedCurriculumFromUrl();
   switchTab(state.activeTab || 'sem3');
   recalculateAll();
 }
