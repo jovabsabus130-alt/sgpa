@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <!-- Ambient Green Background Aura -->
@@ -190,16 +190,6 @@
             <label class="input-label" id="goalTargetLabel" for="goalTargetInput">Desired SGPA (0 – 10)</label>
             <input type="number" id="goalTargetInput" class="num-input" min="0" max="10" step="0.1" value="8.5">
           </div>
-          <div class="goal-presets">
-            <span class="input-label">Quick Presets</span>
-            <div class="preset-btns">
-              <button type="button" class="preset-btn" data-target="7.5">7.5</button>
-              <button type="button" class="preset-btn" data-target="8.0">8.0</button>
-              <button type="button" class="preset-btn" data-target="8.5">8.5</button>
-              <button type="button" class="preset-btn" data-target="9.0">9.0</button>
-              <button type="button" class="preset-btn" data-target="9.5">9.5</button>
-            </div>
-          </div>
         </div>
 
         <div id="goalSummaryBanner" class="goal-summary-banner"></div>
@@ -214,52 +204,77 @@
 
   <!-- Multi-Curriculum & Custom Subjects Modal -->
   <div class="guidelines-modal-backdrop" id="curriculumModal" hidden aria-hidden="true">
-    <div class="guidelines-modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="curriculumModalTitle">
-      <div class="guidelines-modal-header">
+    <div class="guidelines-modal modal-curriculum" role="dialog" aria-modal="true" aria-labelledby="curriculumModalTitle">
+      <div class="guidelines-modal-header curriculum-modal-header">
         <div class="modal-title-row">
-          <div class="modal-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+          <div class="modal-icon modal-icon-sm">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
           </div>
           <div>
-            <h3 id="curriculumModalTitle" class="guidelines-modal-title">Multi-Curriculum & Custom Subjects</h3>
-            <p class="modal-subtitle">Customize subject names, credits, evaluation modes, or add Semesters 4–8</p>
+            <h3 id="curriculumModalTitle" class="guidelines-modal-title">Customize Curriculum</h3>
+            <p class="modal-subtitle">Subjects, credits, Sem 4–8 &amp; shareable codes</p>
           </div>
         </div>
         <button type="button" class="modal-close-btn" id="closeCurriculumModalBtn" aria-label="Close dialog">✕</button>
       </div>
 
-      <div class="guidelines-modal-body">
+      <div class="guidelines-modal-body curriculum-modal-body">
         <div class="curriculum-sem-toolbar">
-          <div id="curriculumSemPills" class="curriculum-sem-pills"></div>
+          <div class="curriculum-sem-nav">
+            <div id="curriculumSemPills" class="curriculum-sem-pills"></div>
+            <button type="button" class="curriculum-sem-add-pill" id="btnAddNextSem">+ Sem</button>
+          </div>
           <div class="curriculum-sem-actions">
-            <button type="button" class="btn-secondary-sm" id="btnQuickAddIntegrated" title="Add Integrated Work (70+30) to this semester">+ Integrated Work (70+30)</button>
-            <button type="button" class="btn-secondary-sm" id="btnAddNextSem">+ Add Semester</button>
-            <button type="button" class="btn-danger-sm" id="btnDeleteSelectedSem" hidden>Delete Semester</button>
+            <span id="curriculumEditingCredits" class="credits-badge">24 Cr</span>
+            <button type="button" class="btn-secondary-xs" id="btnQuickAddIntegrated" title="Add Integrated Work (70+30) to this semester">+ Integrated (70+30)</button>
+            <button type="button" class="btn-danger-xs" id="btnDeleteSelectedSem" hidden>Delete</button>
           </div>
         </div>
 
-        <div class="curriculum-list-header">
-          <span id="curriculumEditingTitle" class="curriculum-editing-title">Editing Semester 3</span>
-          <span id="curriculumEditingCredits" class="credits-badge">24 Total Credits</span>
+        <div class="curriculum-table-wrap">
+          <div class="curriculum-col-heads">
+            <span id="curriculumEditingTitle">Subject Name</span>
+            <span>Credits</span>
+            <span>Evaluation Mode</span>
+            <span></span>
+          </div>
+          <div id="curriculumSubjectsList" class="curriculum-subjects-list"></div>
+          <form id="addCustomSubjectForm" class="add-subject-form">
+            <input type="text" id="newSubjectName" class="num-input cur-input-compact" placeholder="Add new subject name..." required>
+            <input type="number" id="newSubjectCredits" class="num-input cur-input-compact" placeholder="Cr" min="0.5" max="20" step="0.5" value="3" required>
+            <select id="newSubjectMode" class="grade-select cur-input-compact">
+              <option value="dropdown">Letter Grade (O–F)</option>
+              <option value="ca">CA1–CA5 + Att</option>
+              <option value="special">Integrated (70+30)</option>
+            </select>
+            <button type="submit" class="cur-add-btn" title="Add Subject">+ Add</button>
+          </form>
         </div>
 
-        <div id="curriculumSubjectsList" class="curriculum-subjects-list"></div>
-
-        <form id="addCustomSubjectForm" class="add-subject-form">
-          <input type="text" id="newSubjectName" class="num-input" placeholder="New Subject Name" required>
-          <input type="number" id="newSubjectCredits" class="num-input" placeholder="Credits" min="0.5" max="20" step="0.5" value="3" required>
-          <select id="newSubjectMode" class="grade-select">
-            <option value="dropdown">Letter Grade (O–F)</option>
-            <option value="ca">CA1–CA5 + Attendance</option>
-            <option value="special">Integrated Work (70+30)</option>
-          </select>
-          <button type="submit" class="btn-got-it">+ Add Subject</button>
-        </form>
+        <div class="curriculum-code-box">
+          <div class="curriculum-code-grid">
+            <div class="curriculum-code-row">
+              <label class="curriculum-code-label" for="curriculumShareCode">Share Code</label>
+              <div class="curriculum-code-controls">
+                <input type="text" id="curriculumShareCode" class="num-input curriculum-code-input" readonly aria-label="Shareable Curriculum Code">
+                <button type="button" class="btn-secondary-xs" id="btnCopyCurriculumCode">Copy</button>
+              </div>
+            </div>
+            <div class="curriculum-code-row">
+              <label class="curriculum-code-label" for="curriculumImportInput">Load Shared Code</label>
+              <div class="curriculum-code-controls">
+                <input type="text" id="curriculumImportInput" class="num-input curriculum-code-input" placeholder="Paste SGPA-v1:...">
+                <button type="button" class="btn-primary-xs" id="btnApplyCurriculumCode">Apply</button>
+              </div>
+            </div>
+          </div>
+          <div id="curriculumCodeStatus" class="curriculum-code-status" hidden></div>
+        </div>
       </div>
 
-      <div class="guidelines-modal-footer modal-footer-split">
-        <button type="button" class="btn-danger-outline" id="btnResetCurriculum">Reset Default Curriculum</button>
-        <button type="button" class="btn-got-it" id="curriculumDoneBtn">Save & Done</button>
+      <div class="guidelines-modal-footer curriculum-modal-footer modal-footer-split">
+        <button type="button" class="btn-danger-outline btn-xs-pad" id="btnResetCurriculum">Reset Defaults</button>
+        <button type="button" class="btn-got-it btn-xs-pad" id="curriculumDoneBtn">Done</button>
       </div>
     </div>
   </div>
@@ -308,6 +323,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

@@ -967,19 +967,21 @@ function analyzeSubjectCapability(semKey, sub) {
       remainingFields,
       costForTier: (tier) => {
         if (tier.points <= currentPoints) return 0;
-        return Math.max(0, tier.min - lockedRawScore);
+        const minRawThreshold = tier.min > 0 ? (tier.min - 0.5) : 0;
+        return Math.max(0, minRawThreshold - lockedRawScore);
       },
       describeTarget: (tier) => {
         if (calc && tier.points <= currentPoints) {
           return `Already meets target (Current: <strong>${currentScore}/100</strong>, Grade ${currentGradeObj.grade})`;
         }
         const neededTotal = tier.min;
-        const delta = Math.max(0, neededTotal - lockedRawScore);
+        const minRawThreshold = neededTotal > 0 ? (neededTotal - 0.5) : 0;
+        const delta = Math.max(0, minRawThreshold - lockedRawScore);
         if (remainingFields.length === 0) {
           return `All fields entered (Current: ${currentScore}/100; target needs ${neededTotal}/100)`;
         }
         const maxGain = Math.max(0.01, maxRawScore - lockedRawScore);
-        const pct = Math.min(100, Math.round((delta / maxGain) * 100));
+        const pct = Math.min(100, Math.ceil(Math.max(0, (delta / maxGain) * 100) - 1e-9));
         return `Reach <strong>${neededTotal}/100</strong> (+${delta.toFixed(1)} scaled pts, ~<strong>${pct}%</strong> in remaining: ${remainingFields.join(', ')})`;
       }
     };
@@ -1032,28 +1034,39 @@ function analyzeSubjectCapability(semKey, sub) {
     remainingFields,
     costForTier: (tier) => {
       if (tier.points <= currentPoints) return 0;
-      return Math.max(0, tier.min - lockedRawScore);
+      const minRawThreshold = tier.min > 0 ? (tier.min - 0.5) : 0;
+      return Math.max(0, minRawThreshold - lockedRawScore);
     },
     describeTarget: (tier) => {
       if (calc && tier.points <= currentPoints) {
         return `Already meets target (Current: <strong>${currentScore}/100</strong>, Grade ${currentGradeObj.grade})`;
       }
       const neededTotal = tier.min;
-      const neededScaled = Math.max(0, neededTotal - lockedRawScore);
+      const minRawThreshold = neededTotal > 0 ? (neededTotal - 0.5) : 0;
+      const neededScaled = Math.max(0, minRawThreshold - lockedRawScore);
       if (remainingFields.length === 0) {
         return `All CAs entered (Current: ${currentScore}/100; target needs ${neededTotal}/100)`;
       }
+      const attTierFor = (m) => (m <= 0 ? 'Any' : m <= 2 ? '75%+' : m <= 3 ? '80%+' : m <= 4 ? '85%+' : '90%+');
       if (missingCAs.length === 0) {
-        const neededAttMarks = Math.ceil(neededScaled);
-        const attTip = neededAttMarks <= 2 ? '75%+' : neededAttMarks <= 3 ? '80%+' : neededAttMarks <= 4 ? '85%+' : '90%+';
-        return `Need <strong>${neededTotal}/100</strong> → Maintain <strong>${attTip} Attendance</strong> (+${neededAttMarks} marks)`;
+        const neededAttMarks = Math.max(0, Math.ceil(neededScaled - 1e-9));
+        return `Need <strong>${neededTotal}/100</strong> → Maintain <strong>${attTierFor(neededAttMarks)} Attendance</strong>`;
+      }
+
+      if (!hasAtt && neededScaled <= remainingAttMax) {
+        const neededAttMarks = Math.max(0, Math.ceil(neededScaled - 1e-9));
+        return `Reach <strong>${neededTotal}/100</strong> → <strong>${attTierFor(neededAttMarks)} Attendance</strong> (0 needed in remaining CAs)`;
       }
 
       const caNeededWithMaxAtt = Math.min(remainingCaScaledMax, Math.max(0, neededScaled - remainingAttMax));
-      const avgRatio = remainingCaScaledMax > 0 ? Math.min(1, caNeededWithMaxAtt / remainingCaScaledMax) : 0;
-      const perCaParts = missingCAs.map(c => `${c.label}: <strong>${(avgRatio * c.max).toFixed(1)}/${c.max}</strong>`);
+      const avgRatio = remainingCaScaledMax > 0 ? Math.min(1, Math.max(0, caNeededWithMaxAtt / remainingCaScaledMax)) : 0;
+      const formatMinMark = (rawMark, maxMark) => {
+        const stepped = Math.min(maxMark, Math.max(0, Math.ceil((rawMark - 1e-9) * 10) / 10));
+        return Number.isInteger(stepped) ? String(stepped) : stepped.toFixed(1);
+      };
+      const perCaParts = missingCAs.map(c => `${c.label}: <strong>${formatMinMark(avgRatio * c.max, c.max)}/${c.max}</strong>`);
       const attNote = !hasAtt ? ' + <strong>≥90% Att</strong>' : '';
-      return `Reach <strong>${neededTotal}/100</strong> → Avg ~${Math.round(avgRatio * 100)}% (${perCaParts.join(', ')}${attNote})`;
+      return `Reach <strong>${neededTotal}/100</strong> → Min (${perCaParts.join(', ')}${attNote})`;
     }
   };
 }
@@ -1396,6 +1409,10 @@ function openCurriculumModal(preferredSemKey) {
     state.editingCurriculumSem = state.activeTab;
   }
   renderCurriculumEditor();
+  const statusEl = document.getElementById('curriculumCodeStatus');
+  if (statusEl) statusEl.hidden = true;
+  const impInp = document.getElementById('curriculumImportInput');
+  if (impInp) impInp.value = '';
   modal.removeAttribute('hidden');
   modal.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
@@ -1426,25 +1443,28 @@ function renderCurriculumEditor() {
   const activeKey = state.editingCurriculumSem;
   const activeSem = SEMESTER_DATA[activeKey];
 
-  pillsWrap.innerHTML = keys.map(k => `
-    <button type="button" class="curriculum-sem-pill ${k === activeKey ? 'active' : ''}" data-edit-sem="${k}">
-      ${escapeHtml(SEMESTER_DATA[k].name)}
-    </button>
-  `).join('');
+  pillsWrap.innerHTML = keys.map(k => {
+    const semNum = k.replace('sem', '');
+    return `
+      <button type="button" class="curriculum-sem-pill ${k === activeKey ? 'active' : ''}" data-edit-sem="${k}">
+        Sem ${escapeHtml(semNum)}
+      </button>
+    `;
+  }).join('');
 
   const nextNum = getNextAvailableSemNumber();
   if (addSemBtn) {
     addSemBtn.hidden = !nextNum;
-    if (nextNum) addSemBtn.textContent = `+ Add Semester ${nextNum}`;
+    if (nextNum) addSemBtn.textContent = `+ Sem ${nextNum}`;
   }
   if (delSemBtn) {
     delSemBtn.hidden = (keys.length <= 1 || activeKey === 'sem1');
-    delSemBtn.textContent = `Delete ${activeSem.name}`;
+    delSemBtn.textContent = `Delete Sem ${activeKey.replace('sem', '')}`;
   }
 
   const totalCr = getSemesterTotalCredits(activeKey);
-  if (titleEl) titleEl.textContent = `Editing ${activeSem.name}`;
-  if (creditsEl) creditsEl.textContent = `${totalCr} Total Credits`;
+  if (titleEl) titleEl.textContent = `${activeSem.name} Subjects`;
+  if (creditsEl) creditsEl.textContent = `${totalCr} Cr`;
 
   if (activeSem.subjects.length === 0) {
     listEl.innerHTML = '<div class="curriculum-empty-msg">No subjects yet. Add one below!</div>';
@@ -1453,17 +1473,26 @@ function renderCurriculumEditor() {
       const evalType = getSubjectEvalType(activeKey, sub);
       return `
         <div class="curriculum-subject-row" data-subject-id="${sub.id}">
-          <input type="text" class="num-input cur-edit-name" value="${escapeHtml(sub.name)}" aria-label="Subject Name">
-          <input type="number" class="num-input cur-edit-credits" value="${sub.credits}" min="0.5" max="20" step="0.5" aria-label="Credits">
-          <select class="grade-select cur-edit-mode" aria-label="Evaluation Mode">
+          <input type="text" class="num-input cur-input-compact cur-edit-name" value="${escapeHtml(sub.name)}" aria-label="Subject Name">
+          <input type="number" class="num-input cur-input-compact cur-edit-credits" value="${sub.credits}" min="0.5" max="20" step="0.5" aria-label="Credits">
+          <select class="grade-select cur-input-compact cur-edit-mode" aria-label="Evaluation Mode">
             <option value="dropdown" ${evalType === 'dropdown' ? 'selected' : ''}>Letter Grade (O–F)</option>
             <option value="ca" ${evalType === 'ca' ? 'selected' : ''}>CA1–CA5 + Att</option>
-            <option value="special" ${evalType === 'special' ? 'selected' : ''}>Integrated Work (70+30)</option>
+            <option value="special" ${evalType === 'special' ? 'selected' : ''}>Integrated (70+30)</option>
           </select>
           <button type="button" class="cur-delete-btn" title="Remove Subject" aria-label="Remove Subject">✕</button>
         </div>
       `;
     }).join('');
+  }
+
+  const shareCodeInput = document.getElementById('curriculumShareCode');
+  if (shareCodeInput) {
+    try {
+      shareCodeInput.value = encodeCurriculumCode(SEMESTER_DATA);
+    } catch (_) {
+      shareCodeInput.value = '';
+    }
   }
 }
 
@@ -1517,6 +1546,136 @@ function deleteCustomSemester(semKey) {
   if (state.activeTab === semKey) state.activeTab = remainingKeys[0];
   state.editingCurriculumSem = remainingKeys[0];
   syncCurriculumToUI();
+}
+
+function encodeCurriculumCode(data = SEMESTER_DATA) {
+  const keys = Object.keys(data).sort((a, b) => (parseInt(a.replace('sem', ''), 10) || 0) - (parseInt(b.replace('sem', ''), 10) || 0));
+  const compact = keys.map(k => ({
+    k,
+    n: data[k].name || `Semester ${k.replace('sem', '')}`,
+    s: (data[k].subjects || []).map(sub => {
+      const ev = getSubjectEvalType(k, sub);
+      const modeCode = ev === 'special' ? 'p' : (ev === 'ca' ? 'c' : 'd');
+      return [sub.name, parseFloat(sub.credits) || 1, modeCode];
+    })
+  }));
+  const json = JSON.stringify(compact);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `SGPA-v1:${b64}`;
+}
+
+function decodeCurriculumCode(rawCode) {
+  const trimmed = (rawCode || '').trim();
+  if (!trimmed) throw new Error('Please paste a curriculum code first.');
+
+  let parsed;
+  if (trimmed.startsWith('SGPA-v1:')) {
+    const payload = trimmed.slice('SGPA-v1:'.length).trim();
+    if (!payload) throw new Error('Curriculum code is empty.');
+    let b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    const json = new TextDecoder().decode(bytes);
+    parsed = JSON.parse(json);
+  } else if (trimmed.startsWith('[')) {
+    parsed = JSON.parse(trimmed);
+  } else {
+    throw new Error('Invalid code format. Code must start with "SGPA-v1:".');
+  }
+
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new Error('Curriculum code contains no semesters.');
+  }
+
+  const nextCurriculum = {};
+  const modeMap = { d: 'dropdown', c: 'ca', p: 'special', dropdown: 'dropdown', ca: 'ca', special: 'special' };
+
+  parsed.forEach(item => {
+    if (!item || typeof item.k !== 'string' || !/^sem[1-8]$/.test(item.k)) {
+      throw new Error('Invalid semester key inside code.');
+    }
+    const semKey = item.k;
+    const semNum = semKey.replace('sem', '');
+    const semName = (typeof item.n === 'string' && item.n.trim()) ? item.n.trim() : `Semester ${semNum}`;
+    if (!Array.isArray(item.s)) {
+      throw new Error(`Invalid subjects list for ${semName}.`);
+    }
+
+    const subjects = item.s.map((entry, idx) => {
+      if (!Array.isArray(entry) || typeof entry[0] !== 'string' || !entry[0].trim()) {
+        throw new Error(`Invalid subject entry in ${semName}.`);
+      }
+      const name = entry[0].trim();
+      const credits = parseFloat(entry[1]);
+      if (isNaN(credits) || credits <= 0 || credits > 50) {
+        throw new Error(`Invalid credits for "${name}".`);
+      }
+      const evalType = modeMap[entry[2]] || 'dropdown';
+      return {
+        id: `${semKey}_sub_${idx + 1}`,
+        name,
+        credits,
+        isSpecial: evalType === 'special',
+        evalType
+      };
+    });
+
+    const totalCredits = subjects.reduce((acc, s) => acc + s.credits, 0);
+    nextCurriculum[semKey] = {
+      name: semName,
+      totalCredits: Math.round(totalCredits * 100) / 100,
+      subjects
+    };
+  });
+
+  return nextCurriculum;
+}
+
+function applyCurriculumCode(rawCode) {
+  const decoded = decodeCurriculumCode(rawCode);
+
+  // Remove semesters not present in imported curriculum
+  for (let n = 1; n <= 8; n++) {
+    const k = `sem${n}`;
+    if (!decoded[k]) {
+      delete state[k];
+      try { localStorage.removeItem(`sgpa_${k}`); } catch (_) {}
+    } else if (!state[k]) {
+      state[k] = {};
+    }
+  }
+
+  // Keep compatible stored marks/grades for matching subject names
+  Object.keys(decoded).forEach(k => {
+    const validMap = new Map(decoded[k].subjects.map(s => [s.name, getSubjectEvalType(k, s)]));
+    const curSemState = state[k] || {};
+    Object.keys(curSemState).forEach(subName => {
+      if (!validMap.has(subName)) {
+        delete curSemState[subName];
+      } else {
+        const expectedType = validMap.get(subName);
+        const val = curSemState[subName];
+        if (expectedType === 'dropdown' && typeof val !== 'string') delete curSemState[subName];
+        if (expectedType !== 'dropdown' && (typeof val !== 'object' || val === null)) delete curSemState[subName];
+      }
+    });
+  });
+
+  SEMESTER_DATA = decoded;
+  const keys = getSortedSemKeys();
+  if (!SEMESTER_DATA[state.activeTab]) state.activeTab = keys[0];
+  state.editingCurriculumSem = state.activeTab;
+  syncCurriculumToUI();
+  return keys.length;
 }
 
 function syncCurriculumToUI() {
@@ -1961,15 +2120,6 @@ function setupEventListeners() {
       closeGoalModal();
       return;
     }
-    const presetBtn = e.target.closest('.preset-btn');
-    if (presetBtn) {
-      const targetInput = document.getElementById('goalTargetInput');
-      if (targetInput) {
-        targetInput.value = presetBtn.dataset.target;
-        renderGoalPlan();
-      }
-      return;
-    }
 
     // Open / Close Curriculum Modal
     if (e.target.closest('#btnOpenCurriculumModal')) {
@@ -2032,6 +2182,36 @@ function setupEventListeners() {
       if (!SEMESTER_DATA[state.activeTab]) state.activeTab = 'sem3';
       state.editingCurriculumSem = state.activeTab;
       syncCurriculumToUI();
+      return;
+    }
+
+    if (e.target.closest('#btnCopyCurriculumCode')) {
+      const shareInp = document.getElementById('curriculumShareCode');
+      const btn = document.getElementById('btnCopyCurriculumCode');
+      if (shareInp && shareInp.value) {
+        copyTextToClipboard(shareInp.value, btn);
+      }
+      return;
+    }
+
+    if (e.target.closest('#btnApplyCurriculumCode')) {
+      const impInp = document.getElementById('curriculumImportInput');
+      const statusEl = document.getElementById('curriculumCodeStatus');
+      try {
+        const count = applyCurriculumCode(impInp ? impInp.value : '');
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.className = 'curriculum-code-status is-ok';
+          statusEl.textContent = `Applied custom curriculum (${count} semester${count === 1 ? '' : 's'})!`;
+        }
+        if (impInp) impInp.value = '';
+      } catch (err) {
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.className = 'curriculum-code-status is-err';
+          statusEl.textContent = err.message || 'Invalid curriculum code.';
+        }
+      }
       return;
     }
 
