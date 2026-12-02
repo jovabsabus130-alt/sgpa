@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <!-- Ambient Green Background Aura -->
@@ -30,17 +30,34 @@
         </div>
       </div>
 
-      <!-- Overall CGPA Badge (Main: Sem 1 & 2, Sub: All 3 Sems) -->
-      <div class="cgpa-badge-wrap">
-        <div class="cgpa-text">
-          <div class="cgpa-main-row">
-            <span class="cgpa-label">Overall CGPA (Sem 1 & 2):</span>
-            <span id="cgpaDisplay" class="cgpa-value">0.00</span>
-            <span class="cgpa-scale">/ 10</span>
-          </div>
-          <div class="cgpa-sub-row" id="cgpaAllSemsContainer">
-            <span class="cgpa-sub-label">All 3 Sems:</span>
-            <span id="cgpaAllSemsDisplay" class="cgpa-sub-value">0.00</span>
+      <!-- Overall CGPA Badge & Utility Actions -->
+      <div class="header-right-group">
+        <div class="header-actions" role="toolbar" aria-label="Calculator Tools">
+          <button type="button" class="action-pill-btn" id="btnOpenGoalModal" title="Calculate marks needed for a Target SGPA or CGPA">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+            <span>Target SGPA / CGPA</span>
+          </button>
+          <button type="button" class="action-pill-btn" id="btnOpenCurriculumModal" title="Customize subjects, credits, or add Semesters 4–8">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+            <span>Customize</span>
+          </button>
+          <button type="button" class="action-pill-btn action-pill-primary" id="btnOpenTranscriptModal" title="Preview & Export Unofficial Grade Sheet PDF">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+            <span>Export PDF</span>
+          </button>
+        </div>
+
+        <div class="cgpa-badge-wrap">
+          <div class="cgpa-text">
+            <div class="cgpa-main-row">
+              <span class="cgpa-label" id="cgpaMainLabel">Overall CGPA (Sem 1 & 2):</span>
+              <span id="cgpaDisplay" class="cgpa-value">0.00</span>
+              <span class="cgpa-scale">/ 10</span>
+            </div>
+            <div class="cgpa-sub-row" id="cgpaAllSemsContainer">
+              <span class="cgpa-sub-label" id="cgpaAllSemsLabel">All 3 Sems:</span>
+              <span id="cgpaAllSemsDisplay" class="cgpa-sub-value">0.00</span>
+            </div>
           </div>
         </div>
       </div>
@@ -48,7 +65,7 @@
 
     <!-- Navigation & Semester Stats Bar -->
     <div class="controls-bar">
-      <nav class="tabs-nav" role="tablist" aria-label="Semester Tabs">
+      <nav class="tabs-nav" id="tabsNav" role="tablist" aria-label="Semester Tabs">
         <button class="tab-btn" id="tabSem1" role="tab" aria-selected="false" data-tab="sem1">
           <span class="tab-label">Semester 1</span>
           <span class="tab-sgpa-pill" id="sem1TabSgpa">-</span>
@@ -73,7 +90,7 @@
     </div>
 
     <!-- Main 100% Width Responsive Content -->
-    <main class="main-content">
+    <main class="main-content" id="mainPanelsContainer">
       <!-- Semester 1 -->
       <section class="tab-panel" id="panelSem1" role="tabpanel" hidden>
         <div class="subjects-grid" id="sem1SubjectsGrid"></div>
@@ -147,6 +164,150 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <!-- Target SGPA Goal Calculator Modal -->
+  <div class="guidelines-modal-backdrop" id="goalModal" hidden aria-hidden="true">
+    <div class="guidelines-modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle">
+      <div class="guidelines-modal-header">
+        <div class="modal-title-row">
+          <div class="modal-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+          </div>
+          <div>
+            <h3 id="goalModalTitle" class="guidelines-modal-title">Target SGPA & CGPA Goal Calculator</h3>
+            <p class="modal-subtitle">Calculates remaining required scores based on already inputted marks (keeps all subjects passing ≥ D)</p>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeGoalModalBtn" aria-label="Close dialog">✕</button>
+      </div>
+
+      <div class="guidelines-modal-body">
+        <div class="goal-controls-grid">
+          <div class="input-box">
+            <label class="input-label" for="goalSemSelect">Goal Scope</label>
+            <select id="goalSemSelect" class="grade-select"></select>
+          </div>
+          <div class="input-box">
+            <label class="input-label" id="goalTargetLabel" for="goalTargetInput">Desired SGPA (0 – 10)</label>
+            <input type="number" id="goalTargetInput" class="num-input" min="0" max="10" step="0.1" value="8.5">
+          </div>
+          <div class="goal-presets">
+            <span class="input-label">Quick Presets</span>
+            <div class="preset-btns">
+              <button type="button" class="preset-btn" data-target="7.5">7.5</button>
+              <button type="button" class="preset-btn" data-target="8.0">8.0</button>
+              <button type="button" class="preset-btn" data-target="8.5">8.5</button>
+              <button type="button" class="preset-btn" data-target="9.0">9.0</button>
+              <button type="button" class="preset-btn" data-target="9.5">9.5</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="goalSummaryBanner" class="goal-summary-banner"></div>
+        <div id="goalBreakdownList" class="goal-breakdown-list"></div>
+      </div>
+
+      <div class="guidelines-modal-footer">
+        <button type="button" class="btn-got-it" id="goalDoneBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-Curriculum & Custom Subjects Modal -->
+  <div class="guidelines-modal-backdrop" id="curriculumModal" hidden aria-hidden="true">
+    <div class="guidelines-modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="curriculumModalTitle">
+      <div class="guidelines-modal-header">
+        <div class="modal-title-row">
+          <div class="modal-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+          </div>
+          <div>
+            <h3 id="curriculumModalTitle" class="guidelines-modal-title">Multi-Curriculum & Custom Subjects</h3>
+            <p class="modal-subtitle">Customize subject names, credits, evaluation modes, or add Semesters 4–8</p>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeCurriculumModalBtn" aria-label="Close dialog">✕</button>
+      </div>
+
+      <div class="guidelines-modal-body">
+        <div class="curriculum-sem-toolbar">
+          <div id="curriculumSemPills" class="curriculum-sem-pills"></div>
+          <div class="curriculum-sem-actions">
+            <button type="button" class="btn-secondary-sm" id="btnQuickAddIntegrated" title="Add Integrated Work (70+30) to this semester">+ Integrated Work (70+30)</button>
+            <button type="button" class="btn-secondary-sm" id="btnAddNextSem">+ Add Semester</button>
+            <button type="button" class="btn-danger-sm" id="btnDeleteSelectedSem" hidden>Delete Semester</button>
+          </div>
+        </div>
+
+        <div class="curriculum-list-header">
+          <span id="curriculumEditingTitle" class="curriculum-editing-title">Editing Semester 3</span>
+          <span id="curriculumEditingCredits" class="credits-badge">24 Total Credits</span>
+        </div>
+
+        <div id="curriculumSubjectsList" class="curriculum-subjects-list"></div>
+
+        <form id="addCustomSubjectForm" class="add-subject-form">
+          <input type="text" id="newSubjectName" class="num-input" placeholder="New Subject Name" required>
+          <input type="number" id="newSubjectCredits" class="num-input" placeholder="Credits" min="0.5" max="20" step="0.5" value="3" required>
+          <select id="newSubjectMode" class="grade-select">
+            <option value="dropdown">Letter Grade (O–F)</option>
+            <option value="ca">CA1–CA5 + Attendance</option>
+            <option value="special">Integrated Work (70+30)</option>
+          </select>
+          <button type="submit" class="btn-got-it">+ Add Subject</button>
+        </form>
+      </div>
+
+      <div class="guidelines-modal-footer modal-footer-split">
+        <button type="button" class="btn-danger-outline" id="btnResetCurriculum">Reset Default Curriculum</button>
+        <button type="button" class="btn-got-it" id="curriculumDoneBtn">Save & Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF / Transcript Export Modal -->
+  <div class="guidelines-modal-backdrop" id="transcriptModal" hidden aria-hidden="true">
+    <div class="guidelines-modal modal-transcript" role="dialog" aria-modal="true" aria-labelledby="transcriptModalTitle">
+      <div class="guidelines-modal-header">
+        <div class="modal-title-row">
+          <div class="modal-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+          </div>
+          <div>
+            <h3 id="transcriptModalTitle" class="guidelines-modal-title">Unofficial Grade Sheet / PDF Export</h3>
+            <p class="modal-subtitle">Approximate SGPA & CGPA summary for personal reference (not for official purposes)</p>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeTranscriptModalBtn" aria-label="Close dialog">✕</button>
+      </div>
+
+      <div class="guidelines-modal-body">
+        <div class="transcript-profile-bar">
+          <div class="input-box">
+            <label class="input-label" for="transcriptStudentName">Student Name</label>
+            <input type="text" id="transcriptStudentName" class="num-input" placeholder="Enter your name">
+          </div>
+          <div class="input-box">
+            <label class="input-label" for="transcriptRollNo">Roll / ID Number</label>
+            <input type="text" id="transcriptRollNo" class="num-input" placeholder="Enter your roll number">
+          </div>
+          <div class="input-box">
+            <label class="input-label" for="transcriptProgram">Program / Branch</label>
+            <input type="text" id="transcriptProgram" class="num-input" placeholder="e.g., B.Tech CSE (Software Product Engineering)">
+          </div>
+        </div>
+
+        <div id="transcriptPrintableArea" class="transcript-sheet"></div>
+      </div>
+
+      <div class="guidelines-modal-footer modal-footer-split">
+        <button type="button" class="btn-secondary-sm" id="transcriptCloseBtn">Close</button>
+        <button type="button" class="btn-got-it" id="btnPrintTranscript">
+          <span>Download / Print PDF</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=6"></script>
 </body>
 </html>

@@ -151,8 +151,8 @@ Curriculum grading for the specialized 8-credit industry partner subject compris
 
 ---
 
-## 6. Future Enhancements
+## 6. Implemented Enhancements
 
-1. **PDF / Transcript Export:** Ability to download an official-looking grade report card.
-2. **Target SGPA Goal Calculator:** Reverse calculator allowing users to set a desired SGPA and discover needed scores in remaining assessments.
-3. **Multi-Curriculum / Custom Subjects:** Option to customize subject names and credit allocations for other departments or semesters (Sem 4–8).
+1. **PDF / Transcript Export (`#transcriptModal`):** Unofficial grade sheet generator with customizable student details (Name, Roll/ID, Program), approximate SGPA/CGPA disclaimer terms, and A4 print-to-PDF support (`@media print` + `window.print()`).
+2. **Target SGPA Goal Calculator (`#goalModal`):** Exact minimum-effort reverse solver calculating target letter grades and required marks/percentages across remaining unentered CAs, Attendance, or Partner Project components to hit any desired SGPA (`0.00–10.00`).
+3. **Multi-Curriculum / Custom Subjects (`#curriculumModal`):** Interactive editor allowing users to rename subjects, adjust credits, switch evaluation modes (`Letter Grade`, `CA1–CA5 + Attendance`, or `Integrated Work (70+30)`), add/remove subjects (including a 1-click Integrated Work template for any semester), and dynamically add or remove Semesters 4–8 with `localStorage` persistence.
