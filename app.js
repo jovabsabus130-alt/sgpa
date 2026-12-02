@@ -1071,6 +1071,10 @@ function analyzeSubjectCapability(semKey, sub) {
   };
 }
 
+function toDisplay2(val) {
+  return parseFloat(Number(val).toFixed(2));
+}
+
 function solveGoalCapabilities(capabilities, totalCredits, targetVal) {
   if (!capabilities.length || totalCredits <= 0) {
     return { status: 'empty', items: [], currentVal: 0, maxPossibleVal: 0, targetVal, projectedVal: 0 };
@@ -1081,13 +1085,13 @@ function solveGoalCapabilities(capabilities, totalCredits, targetVal) {
 
   const currentVal = currentWeighted / totalCredits;
   const maxPossibleVal = maxPossibleWeighted / totalCredits;
-  const reqWeighted = targetVal * totalCredits;
+  const target2 = toDisplay2(targetVal);
 
   // Encourage every passable subject to at least pass (Grade D = 4 pts, avoiding E/F)
   const getFloorPoints = (c) => (c.maxPoints >= 4 ? Math.max(c.currentPoints, 4) : c.currentPoints);
   const allPassableAlreadyPassing = capabilities.every(c => c.currentPoints >= getFloorPoints(c));
 
-  if (currentVal >= targetVal - 1e-9 && allPassableAlreadyPassing) {
+  if (toDisplay2(currentVal) >= target2 && allPassableAlreadyPassing) {
     return {
       status: 'achieved',
       currentVal,
@@ -1101,7 +1105,7 @@ function solveGoalCapabilities(capabilities, totalCredits, targetVal) {
     };
   }
 
-  if (maxPossibleWeighted < reqWeighted - 1e-9) {
+  if (toDisplay2(maxPossibleVal) < target2) {
     return {
       status: 'unreachable',
       currentVal,
@@ -1120,7 +1124,6 @@ function solveGoalCapabilities(capabilities, totalCredits, targetVal) {
   let chosenTiers = null;
 
   if (allIntegers) {
-    const reqInt = Math.ceil(reqWeighted - 1e-9);
     const maxW = Math.round(maxPossibleWeighted);
     let dp = new Array(maxW + 1).fill(Infinity);
     let choiceTable = Array.from({ length: capabilities.length }, () => new Array(maxW + 1).fill(null));
@@ -1157,8 +1160,8 @@ function solveGoalCapabilities(capabilities, totalCredits, targetVal) {
 
     let bestW = -1;
     let bestCost = Infinity;
-    for (let w = reqInt; w <= maxW; w++) {
-      if (dp[w] < bestCost) {
+    for (let w = 0; w <= maxW; w++) {
+      if (toDisplay2(w / totalCredits) >= target2 && dp[w] < bestCost) {
         bestCost = dp[w];
         bestW = w;
       }
@@ -1181,7 +1184,7 @@ function solveGoalCapabilities(capabilities, totalCredits, targetVal) {
       return GRADE_SCALE.find(g => g.points === floorPts) || GRADE_SCALE[GRADE_SCALE.length - 1];
     });
     let weightedNow = capabilities.reduce((sum, c, idx) => sum + c.credits * chosenTiers[idx].points, 0);
-    while (weightedNow < reqWeighted - 1e-9) {
+    while (toDisplay2(weightedNow / totalCredits) < target2) {
       let bestIdx = -1;
       let bestRatio = -1;
       let bestNextTier = null;
@@ -1283,6 +1286,16 @@ function calculateTargetCgpaPlan(targetCgpa) {
   };
 }
 
+function setGoalInputToMaxForScope(scope) {
+  const targetInput = document.getElementById('goalTargetInput');
+  if (!targetInput) return;
+  const plan = scope === 'cgpa' ? calculateTargetCgpaPlan(10) : calculateTargetSgpaPlan(scope, 10);
+  if (plan.status !== 'empty') {
+    const maxVal = scope === 'cgpa' ? plan.maxPossibleCgpa : plan.maxPossibleSgpa;
+    targetInput.value = maxVal.toFixed(2);
+  }
+}
+
 function openGoalModal() {
   const modal = document.getElementById('goalModal');
   const semSelect = document.getElementById('goalSemSelect');
@@ -1296,7 +1309,9 @@ function openGoalModal() {
   const cgpaOption = `<option value="cgpa">Overall CGPA — All ${keys.length} Sem${keys.length === 1 ? '' : 's'} (${totalAllCr} Credits)</option>`;
 
   semSelect.innerHTML = semOptions + cgpaOption;
+  semSelect.value = state.activeTab && SEMESTER_DATA[state.activeTab] ? state.activeTab : (keys[0] || 'cgpa');
 
+  setGoalInputToMaxForScope(semSelect.value);
   renderGoalPlan();
   modal.removeAttribute('hidden');
   modal.setAttribute('aria-hidden', 'false');
@@ -1347,6 +1362,10 @@ function renderGoalPlan() {
   const maxVal = isCgpaMode ? plan.maxPossibleCgpa : plan.maxPossibleSgpa;
   const projVal = isCgpaMode ? plan.projectedCgpa : plan.projectedSgpa;
 
+  if (targetLabel) {
+    targetLabel.textContent = `Desired ${metricLabel} (Max: ${maxVal.toFixed(2)})`;
+  }
+
   if (plan.status === 'achieved') {
     banner.className = 'goal-summary-banner goal-status-ok';
     banner.innerHTML = `
@@ -1354,10 +1373,11 @@ function renderGoalPlan() {
       <div class="goal-banner-meta">Max Possible: ${maxVal.toFixed(2)}</div>
     `;
   } else if (plan.status === 'unreachable') {
+    const shortfall = Math.max(0.01, toDisplay2(target) - toDisplay2(maxVal)).toFixed(2);
     banner.className = 'goal-summary-banner goal-status-danger';
     banner.innerHTML = `
       <div><strong>Not Possible</strong> — Target ${metricLabel} <strong>${target.toFixed(2)}</strong> cannot be achieved with your already inputted marks. Max possible ${metricLabel} is <strong>${maxVal.toFixed(2)}</strong> (Current: ${currentVal.toFixed(2)}).</div>
-      <div class="goal-banner-meta">Shortfall: ${(target - maxVal).toFixed(2)} ${metricLabel}</div>
+      <div class="goal-banner-meta">Shortfall: ${shortfall} ${metricLabel}</div>
     `;
   } else {
     banner.className = 'goal-summary-banner goal-status-info';
@@ -1933,6 +1953,7 @@ function setupEventListeners() {
     }
 
     if (e.target.id === 'goalSemSelect') {
+      setGoalInputToMaxForScope(e.target.value);
       renderGoalPlan();
     }
   });
